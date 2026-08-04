@@ -13,7 +13,7 @@ jobs:
 
     steps:
       - name: Checkout source repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -23,27 +23,26 @@ jobs:
           distribution: "zulu"
           java-version: ${{ matrix.java-version }}
 
-      - name: Download dependencies [example-baseproject]
-        working-directory: examples/example-baseproject
-        run: ./bld download
-
-      - name: Run tests with JaCoCo [example-baseproject]
-        working-directory: examples/example-baseproject
-        run: ./bld compile jacoco
-
-      - name: Download dependencies [example-project]
-        working-directory: examples/example-project
-        run: ./bld download
+      - name: Cache bld dependencies
+        id: cache-bld
+        uses: actions/cache@v6
+        with:
+          path: |
+            examples/example-baseproject/lib
+            examples/example-project/lib
+            lib
+          key: ${{ runner.os }}-bld-java${{ matrix.java-version }}-lib
 
       - name: Run tests with JaCoCo [example-project]
         working-directory: examples/example-project
-        run: ./bld compile jacoco
+        run: ./bld --auto-download-purge compile jacoco
 
-      - name: Download dependencies
-        run: ./bld download
+      - name: Run tests with JaCoCo [example-baseproject]
+        working-directory: examples/example-baseproject
+        run: ./bld --auto-download-purge compile jacoco
 
       - name: Compile source code
-        run: ./bld compile
+        run: ./bld clean compile
 
       - name: Run tests
         id: tests
@@ -51,4 +50,4 @@ jobs:
 
       - name: Run reporter
         if: always() && steps.tests.outcome == 'failure'
-        run: ./bld reporter --all
+        run: ./bld --offline reporter --all
