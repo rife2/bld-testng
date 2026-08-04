@@ -407,7 +407,7 @@ class TestNgOperationTest {
 
         @Test
         void executeWithoutProject() {
-            var op = new TestNgOperation();
+            var op = new TestNgOperation().packages("com.example");
             assertThatThrownBy(op::execute)
                     .isInstanceOf(NullPointerException.class);
         }
@@ -663,6 +663,7 @@ class TestNgOperationTest {
         }
 
         @Test
+        @SuppressWarnings("NullableProblems")
         void listenerRejectsNullElements() {
             assertThatThrownBy(() -> new TestNgOperation().listener(Arrays.asList("foo", null)))
                     .isInstanceOf(NullPointerException.class);

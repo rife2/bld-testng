@@ -16,11 +16,13 @@
 
 package rife.bld.extension;
 
-import edu.umd.cs.findbugs.annotations.NonNull;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import rife.bld.BaseProject;
-import rife.bld.extension.tools.ClasspathTools;
 import rife.bld.extension.tools.ObjectTools;
+import rife.bld.extension.tools.PathTools;
+import rife.bld.extension.tools.TextTools;
 import rife.bld.operations.TestOperation;
 import rife.bld.operations.exceptions.ExitStatusException;
 
@@ -40,6 +42,7 @@ import java.util.stream.Collectors;
  * @author <a href="https://erik.thauvin.net/">Erik C. Thauvin</a>
  * @since 1.0
  */
+@NullMarked
 @SuppressFBWarnings(
         value = "EI_EXPOSE_REP",
         justification = "Builder pattern intentionally exposes mutable collections"
@@ -60,7 +63,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
     private final Set<String> testClasses_ = new HashSet<>();
     private final Set<String> testClasspath_ = new HashSet<>();
     private final Set<String> testNames_ = new HashSet<>();
-    private BaseProject project_;
+    private @Nullable BaseProject project_;
 
     /**
      * Performs the operation.
@@ -72,8 +75,6 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      */
     @Override
     public void execute() throws IOException, InterruptedException, ExitStatusException {
-        ObjectTools.requireNonNull(project_, "project");
-
         boolean hasTests = ObjectTools.isNotEmpty(packages_)
                 || ObjectTools.isNotEmpty(suites_)
                 || ObjectTools.isNotEmpty(methods_)
@@ -94,8 +95,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      */
     @Override
     @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes")
-    @SuppressFBWarnings({"EXS_EXCEPTION_SOFTENING_NO_CHECKED", "PATH_TRAVERSAL_IN"})
     protected List<String> executeConstructProcessCommandList() {
+        ObjectTools.requireNonNull(project_, "project");
+
         final List<String> args = new ArrayList<>();
 
         if (project_ != null) {
@@ -109,14 +111,12 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
             args.add("-cp");
             if (ObjectTools.isEmpty(testClasspath_)) {
                 args.add(
-                        ClasspathTools.joinClasspath(
-                                ClasspathTools.joinClasspath(
-                                        project_.testClasspathJars(),
-                                        project_.compileClasspathJars(),
-                                        project_.providedClasspathJars()
-                                ),
-                                project_.buildMainDirectory().getAbsolutePath(),
-                                project_.buildTestDirectory().getAbsolutePath())
+                        PathTools.joinClasspath(
+                                project_.testClasspathJars(),
+                                project_.compileClasspathJars(),
+                                project_.providedClasspathJars(),
+                                List.of(project_.buildMainDirectory(), project_.buildTestDirectory())
+                        )
                 );
             } else {
                 args.add(String.join(File.pathSeparator, testClasspath_));
@@ -162,11 +162,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
                 args.addAll(suites_);
             } else if (!hasClasses && !hasMethods) {
                 try {
-                    args.add(writeDefaultSuite().toString());
+                    args.add(writeDefaultSuite(project_).toString());
                 } catch (IOException ioe) {
                     if (!silent() && logger.isLoggable(Level.SEVERE)) {
                         logger.severe("An IO error occurred while accessing the default testng.xml file: "
-                                + ioe.getMessage());
+                                + ioe.getLocalizedMessage());
                     }
                     throw new RuntimeException(ioe);
                 }
@@ -221,7 +221,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws NullPointerException if {@code project} is {@code null}
      */
     @Override
-    public TestNgOperation fromProject(@NonNull BaseProject project) {
+    public TestNgOperation fromProject(BaseProject project) {
         project_ = ObjectTools.requireNonNull(project, "fromProject");
         if (!options_.containsKey("-d")) {
             directory(new File(project.buildDirectory(), "test-output"));
@@ -252,9 +252,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code count} is negative
      */
     public TestNgOperation dataProviderThreadCount(int count) {
-        if (count < 0) {
-            throw new IllegalArgumentException("dataProviderThreadCount count must be >= 0");
-        }
+        ObjectTools.requireNonNegative(count, "dataProviderThreadCount");
         options_.put("-dataproviderthreadcount", String.valueOf(count));
         return this;
     }
@@ -265,9 +263,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param injectorFactory the injector factory
      * @return this operation instance
      * @throws NullPointerException     if {@code injectorFactory} is {@code null}
-     * @throws IllegalArgumentException if {@code injectorFactory} is empty
+     * @throws IllegalArgumentException if {@code injectorFactory} is blank
      */
-    public TestNgOperation dependencyInjectorFactory(@NonNull String injectorFactory) {
+    public TestNgOperation dependencyInjectorFactory(String injectorFactory) {
         return opt("-dependencyinjectorfactory", injectorFactory);
     }
 
@@ -279,9 +277,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param directoryPath the directory path
      * @return this operation instance
      * @throws NullPointerException     if {@code directoryPath} is {@code null}
-     * @throws IllegalArgumentException if {@code directoryPath} is empty
+     * @throws IllegalArgumentException if {@code directoryPath} is blank
      */
-    public TestNgOperation directory(@NonNull String directoryPath) {
+    public TestNgOperation directory(String directoryPath) {
         return opt("-d", directoryPath);
     }
 
@@ -294,7 +292,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @return this operation instance
      * @throws NullPointerException if {@code directoryPath} is {@code null}
      */
-    public TestNgOperation directory(@NonNull File directoryPath) {
+    public TestNgOperation directory(File directoryPath) {
         return directory(directoryPath.getAbsolutePath());
     }
 
@@ -307,7 +305,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @return this operation instance
      * @throws NullPointerException if {@code directoryPath} is {@code null}
      */
-    public TestNgOperation directory(@NonNull Path directoryPath) {
+    public TestNgOperation directory(Path directoryPath) {
         return directory(directoryPath.toFile());
     }
 
@@ -326,11 +324,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param groups one or more groups
      * @return this operation instance
      * @throws NullPointerException     if {@code groups} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code groups} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code groups} is empty or contains blank elements
      * @see #excludeGroups(Collection) #excludeGroups(Collection)
      */
-    public TestNgOperation excludeGroups(@NonNull String... groups) {
-        ObjectTools.requireNotEmpty(groups, "excludeGroups");
+    public TestNgOperation excludeGroups(String... groups) {
+        TextTools.requireNotBlank("excludeGroups", groups);
         return excludeGroups(List.of(groups));
     }
 
@@ -340,10 +338,10 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param groups the list of groups
      * @return this operation instance
      * @throws NullPointerException     if {@code groups} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code groups} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code groups} is empty or contains blank elements
      * @see #excludeGroups(String...) #excludeGroups(String...)
      */
-    public TestNgOperation excludeGroups(@NonNull Collection<String> groups) {
+    public TestNgOperation excludeGroups(Collection<String> groups) {
         ObjectTools.requireNotEmpty(groups, "excludeGroups");
         excludeGroups_.addAll(groups);
         return this;
@@ -367,7 +365,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @return this operation instance
      * @throws NullPointerException if {@code policy} is {@code null}
      */
-    public TestNgOperation failurePolicy(@NonNull FailurePolicy policy) {
+    public TestNgOperation failurePolicy(FailurePolicy policy) {
         ObjectTools.requireNonNull(policy, "failurePolicy");
         options_.put("-configfailurepolicy", policy.asArgument());
         return this;
@@ -403,11 +401,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param groups one or more groups
      * @return this operation instance
      * @throws NullPointerException     if {@code groups} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code groups} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code groups} is empty or contains blank elements
      * @see #groups(Collection) #groups(Collection)
      */
-    public TestNgOperation groups(@NonNull String... groups) {
-        ObjectTools.requireNotEmpty(groups, "groups");
+    public TestNgOperation groups(String... groups) {
+        TextTools.requireNotBlank("groups", groups);
         return groups(List.of(groups));
     }
 
@@ -419,11 +417,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param groups the list of groups
      * @return this operation instance
      * @throws NullPointerException     if {@code groups} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code groups} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code groups} is empty or contains blank elements
      * @see #groups(String...)
      */
-    public TestNgOperation groups(@NonNull Collection<String> groups) {
-        ObjectTools.requireNotEmpty(groups, "groups");
+    public TestNgOperation groups(Collection<String> groups) {
+        TextTools.requireNotBlank(groups, "groups");
         groups_.addAll(groups);
         return this;
     }
@@ -472,11 +470,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listeners one or more listeners
      * @return this operation instance
      * @throws NullPointerException     if {@code listeners} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code listeners} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code listeners} is empty or contains blank elements
      * @see #listener(Collection)
      */
-    public TestNgOperation listener(@NonNull String... listeners) {
-        ObjectTools.requireNotEmpty(listeners, "listener");
+    public TestNgOperation listener(String... listeners) {
+        TextTools.requireNotBlank("listener", listeners);
         return listener(List.of(listeners));
     }
 
@@ -487,10 +485,10 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listeners the list of listeners
      * @return this operation instance
      * @throws NullPointerException     if {@code listeners} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code listeners} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code listeners} is empty or contains blank elements
      * @see #listener(String...)
      */
-    public TestNgOperation listener(@NonNull Collection<String> listeners) {
+    public TestNgOperation listener(Collection<String> listeners) {
         return optJoin("-listener", listeners);
     }
 
@@ -501,9 +499,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listenerComparator the listener comparator
      * @return this operation instance
      * @throws NullPointerException     if {@code listenerComparator} is {@code null}
-     * @throws IllegalArgumentException if {@code listenerComparator} is empty
+     * @throws IllegalArgumentException if {@code listenerComparator} is blank
      */
-    public TestNgOperation listenerComparator(@NonNull String listenerComparator) {
+    public TestNgOperation listenerComparator(String listenerComparator) {
         return opt("-listenercomparator", listenerComparator);
     }
 
@@ -513,9 +511,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listenerFactory the listener factory
      * @return this operation instance
      * @throws NullPointerException     if {@code listenerFactory} is {@code null}
-     * @throws IllegalArgumentException if {@code listenerFactory} is empty
+     * @throws IllegalArgumentException if {@code listenerFactory} is blank
      */
-    public TestNgOperation listenerFactory(@NonNull String listenerFactory) {
+    public TestNgOperation listenerFactory(String listenerFactory) {
         return opt("-listenerfactory", listenerFactory);
     }
 
@@ -528,9 +526,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @see #verbose(int)
      */
     public TestNgOperation log(int level) {
-        if (level < 0) {
-            throw new IllegalArgumentException("Log level must be >= 0");
-        }
+        ObjectTools.requireNonNegative(level, "log level");
         options_.put(LOG_ARG, String.valueOf(level));
         return this;
     }
@@ -543,11 +539,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param selectors one or more selectors
      * @return this operation instance
      * @throws NullPointerException     if {@code selectors} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code selectors} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code selectors} is empty or contains blank elements
      * @see #methodSelectors(Collection) #methodSelectors(Collection)
      */
-    public TestNgOperation methodSelectors(@NonNull String... selectors) {
-        ObjectTools.requireNotEmpty(selectors, "methodSelectors");
+    public TestNgOperation methodSelectors(String... selectors) {
+        TextTools.requireNotBlank("methodSelectors", selectors);
         return methodSelectors(List.of(selectors));
     }
 
@@ -559,10 +555,10 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param selectors the list of selectors
      * @return this operation instance
      * @throws NullPointerException     if {@code selectors} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code selectors} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code selectors} is empty or contains blank elements
      * @see #methodSelectors(String...) #methodSelectors(String...)
      */
-    public TestNgOperation methodSelectors(@NonNull Collection<String> selectors) {
+    public TestNgOperation methodSelectors(Collection<String> selectors) {
         return optJoin("-methodselectors", selectors);
     }
 
@@ -574,11 +570,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param methods one or more methods
      * @return this operation instance
      * @throws NullPointerException     if {@code methods} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code methods} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code methods} is empty or contains blank elements
      * @see #methods(Collection) #methods(Collection)
      */
-    public TestNgOperation methods(@NonNull String... methods) {
-        ObjectTools.requireNotEmpty(methods, "methods");
+    public TestNgOperation methods(String... methods) {
+        TextTools.requireNotBlank("methods", methods);
         return methods(List.of(methods));
     }
 
@@ -590,11 +586,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param methods the list of methods
      * @return this operation instance
      * @throws NullPointerException     if {@code methods} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code methods} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code methods} is empty or contains blank elements
      * @see #methods(String...) #methods(String...)
      */
-    public TestNgOperation methods(@NonNull Collection<String> methods) {
-        ObjectTools.requireNotEmpty(methods, "methods");
+    public TestNgOperation methods(Collection<String> methods) {
+        TextTools.requireNotBlank(methods, "methods");
         methods_.addAll(methods);
         return this;
     }
@@ -629,11 +625,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param factories one or more factory
      * @return this operation instance
      * @throws NullPointerException     if {@code factories} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code factories} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code factories} is empty or contains blank elements
      * @see #objectFactory(Collection)
      */
-    public TestNgOperation objectFactory(@NonNull String... factories) {
-        ObjectTools.requireNotEmpty(factories, "objectFactory");
+    public TestNgOperation objectFactory(String... factories) {
+        TextTools.requireNotBlank("objectFactory", factories);
         return objectFactory(List.of(factories));
     }
 
@@ -646,10 +642,10 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param factories the list of factories
      * @return this operation instance
      * @throws NullPointerException     if {@code factories} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code factories} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code factories} is empty or contains blank elements
      * @see #objectFactory(String...)
      */
-    public TestNgOperation objectFactory(@NonNull Collection<String> factories) {
+    public TestNgOperation objectFactory(Collection<String> factories) {
         return optJoin("-objectfactory", factories);
     }
 
@@ -669,11 +665,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param methods one or more methods
      * @return this operation instance
      * @throws NullPointerException     if {@code methods} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code methods} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code methods} is empty or contains blank elements
      * @see #overrideIncludedMethods(Collection)
      */
-    public TestNgOperation overrideIncludedMethods(@NonNull String... methods) {
-        ObjectTools.requireNotEmpty(methods, "overrideIncludedMethods");
+    public TestNgOperation overrideIncludedMethods(String... methods) {
+        TextTools.requireNotBlank("overrideIncludedMethods", methods);
         return overrideIncludedMethods(List.of(methods));
     }
 
@@ -684,10 +680,10 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param methods the list of methods
      * @return this operation instance
      * @throws NullPointerException     if {@code methods} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code methods} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code methods} is empty or contains blank elements
      * @see #overrideIncludedMethods(String...)
      */
-    public TestNgOperation overrideIncludedMethods(@NonNull Collection<String> methods) {
+    public TestNgOperation overrideIncludedMethods(Collection<String> methods) {
         return optJoin("-overrideincludedmethods", methods);
     }
 
@@ -701,11 +697,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param names one or more names
      * @return this operation instance
      * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code names} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
      * @see #packages(Collection)
      */
-    public TestNgOperation packages(@NonNull String... names) {
-        ObjectTools.requireNotEmpty(names, "packages");
+    public TestNgOperation packages(String... names) {
+        TextTools.requireNotBlank("packages", names);
         return packages(List.of(names));
     }
 
@@ -719,11 +715,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param names the list of names
      * @return this operation instance
      * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code names} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
      * @see #packages(String...)
      */
-    public TestNgOperation packages(@NonNull Collection<String> names) {
-        ObjectTools.requireNotEmpty(names, "packages");
+    public TestNgOperation packages(Collection<String> names) {
+        TextTools.requireNotBlank(names, "packages");
         packages_.addAll(names);
         return this;
     }
@@ -747,7 +743,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws NullPointerException if {@code mechanism} is {@code null}
      * @see Parallel
      */
-    public TestNgOperation parallel(@NonNull Parallel mechanism) {
+    public TestNgOperation parallel(Parallel mechanism) {
         ObjectTools.requireNonNull(mechanism, "parallel");
         options_.put("-parallel", mechanism.asArgument());
         return this;
@@ -771,9 +767,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param reporter the reporter
      * @return this operation instance
      * @throws NullPointerException     if {@code reporter} is {@code null}
-     * @throws IllegalArgumentException if {@code reporter} is empty
+     * @throws IllegalArgumentException if {@code reporter} is blank
      */
-    public TestNgOperation reporter(@NonNull String reporter) {
+    public TestNgOperation reporter(String reporter) {
         return opt("-reporter", reporter);
     }
 
@@ -795,11 +791,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param directories one or more directories
      * @return this operation instance
      * @throws NullPointerException     if {@code directories} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code directories} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code directories} is empty or contains blank elements
      * @see #sourceDir(Collection)
      */
-    public TestNgOperation sourceDir(@NonNull String... directories) {
-        ObjectTools.requireNotEmpty(directories, SOURCE_DIR);
+    public TestNgOperation sourceDir(String... directories) {
+        TextTools.requireNotBlank(SOURCE_DIR, directories);
         return sourceDir(List.of(directories));
     }
 
@@ -814,7 +810,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code directories} is empty
      * @see #sourceDirFiles(Collection)
      */
-    public TestNgOperation sourceDir(@NonNull File... directories) {
+    public TestNgOperation sourceDir(File... directories) {
         ObjectTools.requireNotEmpty(directories, SOURCE_DIR);
         return sourceDirFiles(List.of(directories));
     }
@@ -830,7 +826,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code directories} is empty
      * @see #sourceDirPaths(Collection)
      */
-    public TestNgOperation sourceDir(@NonNull Path... directories) {
+    public TestNgOperation sourceDir(Path... directories) {
         ObjectTools.requireNotEmpty(directories, SOURCE_DIR);
         return sourceDirPaths(List.of(directories));
     }
@@ -843,11 +839,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param directories the list of directories
      * @return this operation instance
      * @throws NullPointerException     if {@code directories} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code directories} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code directories} is empty or contains blank elements
      * @see #sourceDir(String...)
      */
-    public TestNgOperation sourceDir(@NonNull Collection<String> directories) {
-        ObjectTools.requireNotEmpty(directories, SOURCE_DIR);
+    public TestNgOperation sourceDir(Collection<String> directories) {
+        TextTools.requireNotBlank(directories, SOURCE_DIR);
         options_.put("-sourcedir", String.join(";", directories));
         return this;
     }
@@ -863,7 +859,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code directories} is empty
      * @see #sourceDir(File...)
      */
-    public TestNgOperation sourceDirFiles(@NonNull Collection<File> directories) {
+    public TestNgOperation sourceDirFiles(Collection<File> directories) {
         ObjectTools.requireNotEmpty(directories, "sourceDirFiles");
         options_.put("-sourcedir",
                 directories.stream().map(File::getAbsolutePath).collect(Collectors.joining(";")));
@@ -881,7 +877,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code directories} is empty
      * @see #sourceDir(Path...)
      */
-    public TestNgOperation sourceDirPaths(@NonNull Collection<Path> directories) {
+    public TestNgOperation sourceDirPaths(Collection<Path> directories) {
         ObjectTools.requireNotEmpty(directories, "sourceDirPaths");
         options_.put("-sourcedir",
                 directories.stream()
@@ -898,11 +894,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listeners the listeners to skip
      * @return this operation instance
      * @throws NullPointerException     if {@code listeners} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code listeners} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code listeners} is empty or contains blank elements
      * @see #spiListenersToSkip(Collection) #spiListenersToSkip(Collection)
      */
-    public TestNgOperation spiListenersToSkip(@NonNull String... listeners) {
-        ObjectTools.requireNotEmpty(listeners, "spiListenersToSkip");
+    public TestNgOperation spiListenersToSkip(String... listeners) {
+        TextTools.requireNotBlank("spiListenersToSkip", listeners);
         return spiListenersToSkip(List.of(listeners));
     }
 
@@ -913,11 +909,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param listeners the listeners to skip
      * @return this operation instance
      * @throws NullPointerException     if {@code listeners} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code listeners} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code listeners} is empty or contains blank elements
      * @see #spiListenersToSkip(String...) #spiListenersToSkip(String...)
      */
-    public TestNgOperation spiListenersToSkip(@NonNull Collection<String> listeners) {
-        ObjectTools.requireNotEmpty(listeners, "spiListenersToSkip");
+    public TestNgOperation spiListenersToSkip(Collection<String> listeners) {
+        TextTools.requireNotBlank(listeners, "spiListenersToSkip");
         return optJoin("-spilistenerstoskip", listeners);
     }
 
@@ -929,9 +925,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param name the name
      * @return this operation instance
      * @throws NullPointerException     if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is empty
+     * @throws IllegalArgumentException if {@code name} is blank
      */
-    public TestNgOperation suiteName(@NonNull String name) {
+    public TestNgOperation suiteName(String name) {
         ObjectTools.requireNotEmpty(name, "suiteName");
         return opt("-suitename", name);
     }
@@ -946,9 +942,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code poolSize} is negative
      */
     public TestNgOperation suiteThreadPoolSize(int poolSize) {
-        if (poolSize < 0) {
-            throw new IllegalArgumentException("suiteThreadPoolSize must be >= 0");
-        }
+        ObjectTools.requireNonNegative(poolSize, "suiteThreadPoolSize");
         options_.put("-suitethreadpoolsize", String.valueOf(poolSize));
         return this;
     }
@@ -961,11 +955,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param suites one or more suites
      * @return this operation instance
      * @throws NullPointerException     if {@code suites} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code suites} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code suites} is empty or contains blank elements
      * @see #suites(Collection)
      */
-    public TestNgOperation suites(@NonNull String... suites) {
-        ObjectTools.requireNotEmpty(suites, "suites");
+    public TestNgOperation suites(String... suites) {
+        TextTools.requireNotBlank("suites", suites);
         return suites(List.of(suites));
     }
 
@@ -977,11 +971,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param suites the list of suites
      * @return this operation instance
      * @throws NullPointerException     if {@code suites} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code suites} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code suites} is empty or contains blank elements
      * @see #suites(String...)
      */
-    public TestNgOperation suites(@NonNull Collection<String> suites) {
-        ObjectTools.requireNotEmpty(suites, "suites");
+    public TestNgOperation suites(Collection<String> suites) {
+        TextTools.requireNotBlank(suites, "suites");
         suites_.addAll(suites);
         return this;
     }
@@ -1003,11 +997,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param classes one or more classes
      * @return this operation instance
      * @throws NullPointerException     if {@code classes} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code classes} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code classes} is empty or contains blank elements
      * @see #testClass(Collection)
      */
-    public TestNgOperation testClass(@NonNull String... classes) {
-        ObjectTools.requireNotEmpty(classes, "testClass");
+    public TestNgOperation testClass(String... classes) {
+        TextTools.requireNotBlank("testClass", classes);
         return testClass(List.of(classes));
     }
 
@@ -1019,11 +1013,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param classes the list of classes
      * @return this operation instance
      * @throws NullPointerException     if {@code classes} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code classes} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code classes} is empty or contains blank elements
      * @see #testClass(String...)
      */
-    public TestNgOperation testClass(@NonNull Collection<String> classes) {
-        ObjectTools.requireNotEmpty(classes, "testClass");
+    public TestNgOperation testClass(Collection<String> classes) {
+        TextTools.requireNotBlank(classes, "testClass");
         testClasses_.addAll(classes);
         return this;
     }
@@ -1046,11 +1040,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param entries one or more entries
      * @return this operation instance
      * @throws NullPointerException     if {@code entries} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code entries} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code entries} is empty or contains blank elements
      * @see #testClasspath(Collection)
      */
-    public TestNgOperation testClasspath(@NonNull String... entries) {
-        ObjectTools.requireNotEmpty(entries, "testClasspath");
+    public TestNgOperation testClasspath(String... entries) {
+        TextTools.requireNotBlank("testClasspath", entries);
         return testClasspath(List.of(entries));
     }
 
@@ -1063,11 +1057,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param entries the list of entries
      * @return this operation instance
      * @throws NullPointerException     if {@code entries} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code entries} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code entries} is empty or contains blank elements
      * @see #testClasspath(String...)
      */
-    public TestNgOperation testClasspath(@NonNull Collection<String> entries) {
-        ObjectTools.requireNotEmpty(entries, "testClasspath");
+    public TestNgOperation testClasspath(Collection<String> entries) {
+        TextTools.requireNotBlank(entries, "testClasspath");
         testClasspath_.addAll(entries);
         return this;
     }
@@ -1090,9 +1084,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param jar the jar
      * @return this operation instance
      * @throws NullPointerException     if {@code jar} is {@code null}
-     * @throws IllegalArgumentException if {@code jar} is empty
+     * @throws IllegalArgumentException if {@code jar} is blank
      */
-    public TestNgOperation testJar(@NonNull String jar) {
+    public TestNgOperation testJar(String jar) {
         return opt("-testjar", jar);
     }
 
@@ -1104,9 +1098,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param name the name
      * @return this operation instance
      * @throws NullPointerException     if {@code name} is {@code null}
-     * @throws IllegalArgumentException if {@code name} is empty
+     * @throws IllegalArgumentException if {@code name} is blank
      */
-    public TestNgOperation testName(@NonNull String name) {
+    public TestNgOperation testName(String name) {
         return opt("-testname", name);
     }
 
@@ -1125,11 +1119,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param names one or more names
      * @return this operation instance
      * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code names} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
      * @see #testNames(Collection) #testNames(Collection)
      */
-    public TestNgOperation testNames(@NonNull String... names) {
-        ObjectTools.requireNotEmpty(names, "testNames");
+    public TestNgOperation testNames(String... names) {
+        TextTools.requireNotBlank("testNames", names);
         return testNames(List.of(names));
     }
 
@@ -1139,11 +1133,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param names the list of names
      * @return this operation instance
      * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
-     * @throws IllegalArgumentException if {@code names} is empty or contains empty elements
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
      * @see #testName(String) #testName(String)
      */
-    public TestNgOperation testNames(@NonNull Collection<String> names) {
-        ObjectTools.requireNotEmpty(names, "testNames");
+    public TestNgOperation testNames(Collection<String> names) {
+        TextTools.requireNotBlank(names, "testNames");
         testNames_.addAll(names);
         return this;
     }
@@ -1154,9 +1148,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param factory the factory
      * @return this operation instance
      * @throws NullPointerException     if {@code factory} is {@code null}
-     * @throws IllegalArgumentException if {@code factory} is empty
+     * @throws IllegalArgumentException if {@code factory} is blank
      */
-    public TestNgOperation testRunFactory(@NonNull String factory) {
+    public TestNgOperation testRunFactory(String factory) {
         return opt("-testrunfactory", factory);
     }
 
@@ -1173,9 +1167,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @throws IllegalArgumentException if {@code count} is negative
      */
     public TestNgOperation threadCount(int count) {
-        if (count < 0) {
-            throw new IllegalArgumentException("threadCount must be >= 0");
-        }
+        ObjectTools.requireNonNegative(count, "threadCount");
         options_.put("-threadcount", String.valueOf(count));
         return this;
     }
@@ -1186,9 +1178,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param factoryClass the factory class
      * @return this operation instance
      * @throws NullPointerException     if {@code factoryClass} is {@code null}
-     * @throws IllegalArgumentException if {@code factoryClass} is empty
+     * @throws IllegalArgumentException if {@code factoryClass} is blank
      */
-    public TestNgOperation threadPoolFactoryClass(@NonNull String factoryClass) {
+    public TestNgOperation threadPoolFactoryClass(String factoryClass) {
         return opt("-threadpoolfactoryclass", factoryClass);
     }
 
@@ -1237,9 +1229,9 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @param path the path
      * @return this operation instance
      * @throws NullPointerException     if {@code path} is {@code null}
-     * @throws IllegalArgumentException if {@code path} is empty
+     * @throws IllegalArgumentException if {@code path} is blank
      */
-    public TestNgOperation xmlPathInJar(@NonNull String path) {
+    public TestNgOperation xmlPathInJar(String path) {
         return opt("-xmlpathinjar", path);
     }
 
@@ -1255,7 +1247,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @return this operation instance
      * @throws NullPointerException if {@code path} is {@code null}
      */
-    public TestNgOperation xmlPathInJar(@NonNull File path) {
+    public TestNgOperation xmlPathInJar(File path) {
         ObjectTools.requireNotEmpty(path, "xmlPathInJar");
         return xmlPathInJar(path.getAbsolutePath());
     }
@@ -1272,19 +1264,19 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      * @return this operation instance
      * @throws NullPointerException if {@code path} is {@code null}
      */
-    public TestNgOperation xmlPathInJar(@NonNull Path path) {
+    public TestNgOperation xmlPathInJar(Path path) {
         ObjectTools.requireNotEmpty(path, "xmlPathInJar");
         return xmlPathInJar(path.toFile());
     }
 
     // -key -> key
-    private String normalizeKey(@NonNull String key) {
+    private String normalizeKey(String key) {
         return key.startsWith("-") ? key.substring(1) : key;
     }
 
     // Stores a non-blank string option. Both key and value must be non-null and non-empty.
     private TestNgOperation opt(String key, String value) {
-        ObjectTools.requireNotEmpty(value, normalizeKey(key));
+        TextTools.requireNotBlank(value, normalizeKey(key));
         options_.put(key, value);
         return this;
     }
@@ -1297,7 +1289,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
 
     // Joins a non-empty collection into a comma-separated option.
     private TestNgOperation optJoin(String key, Collection<String> values) {
-        ObjectTools.requireNotEmpty(values, normalizeKey(key));
+        TextTools.requireNotBlank(values, normalizeKey(key));
         options_.put(key, String.join(",", values));
         return this;
     }
@@ -1331,11 +1323,12 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
     /**
      * Writes a default testng.xml to build directory when no suites/methods/classes specified.
      *
+     * @param project The project
      * @return the generated file
      */
     @SuppressWarnings("PMD.AvoidCatchingGenericException")
-    private Path writeDefaultSuite() throws IOException {
-        var temp = Path.of(project_.buildDirectory().getAbsolutePath(), "testng-generated.xml");
+    private Path writeDefaultSuite(BaseProject project) throws IOException {
+        var temp = Path.of(project.buildDirectory().getAbsolutePath(), "testng-generated.xml");
         try (var fos = Files.newOutputStream(temp)) {
             var writer = XML_FACTORY.createXMLStreamWriter(fos, "UTF-8");
             try (var ignored = (AutoCloseable) writer::close) {

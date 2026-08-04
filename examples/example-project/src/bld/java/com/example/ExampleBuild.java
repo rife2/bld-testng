@@ -17,8 +17,8 @@ import static rife.bld.dependencies.Scope.test;
  * Example build.
  *
  * <pre>{@code
- * ./bld compile test
- * ./bld compile jacoco
+ * ./bld clean compile test
+ * ./bld clean compile jacoco
  * }</pre>
  */
 public class ExampleBuild extends Project {
