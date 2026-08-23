@@ -52,7 +52,7 @@ public class TestNgOperationBuild extends Project {
         scope(provided)
                 .include(dependency("org.jspecify", "jspecify", "1.0.1"))
                 .include(dependency("com.github.spotbugs", "spotbugs-annotations",
-                        version(4, 10, 3)));
+                        version(4, 10, 4)));
         scope(test)
                 .include(dependency("org.testng", "testng", version(7, 12, 0)))
                 .include(dependency("org.junit.jupiter", "junit-jupiter", junit))
