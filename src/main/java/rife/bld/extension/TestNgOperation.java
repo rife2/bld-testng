@@ -95,6 +95,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      */
     @Override
     @SuppressWarnings("PMD.AvoidThrowingRawExceptionTypes")
+    @SuppressFBWarnings("EXS_EXCEPTION_SOFTENING_NO_CHECKED")
     protected List<String> executeConstructProcessCommandList() {
         ObjectTools.requireNonNull(project_, "project");
 
