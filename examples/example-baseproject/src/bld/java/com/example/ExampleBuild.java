@@ -37,7 +37,7 @@ public class ExampleBuild extends BaseProject {
         repositories = List.of(MAVEN_CENTRAL);
 
         scope(test)
-                .include(dependency("org.slf4j", "slf4j-jdk14", "2.0.19"))
+                .include(dependency("org.slf4j", "slf4j-jdk14", "2.0.20"))
                 .include(dependency("org.testng", "testng", version(7, 12, 0)));
     }
 
