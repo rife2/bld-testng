@@ -460,6 +460,7 @@ class TestNgOperationTest {
                     .directory("dir") // -d
                     .dataProviderThreadCount(1) // -dataproviderthreadcount
                     .dependencyInjectorFactory("injectorfactory") // -dependencyinjectorfactory
+                    .emptyDataProviderBehavior(TestNgOperation.ProviderBehavior.IGNORE) // -emptydataproviderbehavior
                     .excludeGroups("group") // -excludegroups
                     .failWhenEverythingSkipped(true) // -failwheneverythingskipped
                     .generateResultsPerSuite(true) // -generateResultsPerSuite
@@ -488,6 +489,7 @@ class TestNgOperationTest {
                     .testJar("jar") // -testjar
                     .testName("name") // -testname
                     .testNames("names") // -testnames
+                    .testPackages("packages") // -testpackages
                     .testRunFactory("runFactory") // -testrunfactory
                     .threadCount(1) // -threadcount
                     .threadPoolFactoryClass("poolClass") // -threadpoolfactoryclass
@@ -881,6 +883,24 @@ class TestNgOperationTest {
         }
 
         @Test
+        void testPackages() {
+            var ops = new TestNgOperation().testPackages(FOO, BAR);
+            assertThat(ops.testPackages()).containsExactlyInAnyOrder(BAR, FOO);
+        }
+
+        @Test
+        void testPackagesAsList() {
+            var ops = new TestNgOperation().testPackages(List.of(FOO, BAR));
+            assertThat(ops.testPackages()).containsExactlyInAnyOrder(BAR, FOO);
+        }
+
+        @Test
+        void testPackagesRejectsEmpty() {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages(List.of()))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
         void threadCount() {
             var op = new TestNgOperation().threadCount(1);
             assertThat(op.options().get("-threadcount")).isEqualTo("1");
@@ -1131,12 +1151,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void excludeGroupsWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().excludeGroups("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void excludeGroupsWithEmpty(String[] groups) {
@@ -1145,17 +1159,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void excludeGroupsWithNull(String[] groups) {
-            assertThatThrownBy(() -> new TestNgOperation().excludeGroups(groups))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void excludeGroupsWithEmptyCollection(Collection<String> groups) {
             assertThatThrownBy(() -> new TestNgOperation().excludeGroups(groups))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void excludeGroupsWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().excludeGroups("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void excludeGroupsWithNull(String[] groups) {
+            assertThatThrownBy(() -> new TestNgOperation().excludeGroups(groups))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1183,12 +1203,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void groupsWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().groups("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void groupsWithEmpty(String[] groups) {
@@ -1197,17 +1211,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void groupsWithNull(String[] groups) {
-            assertThatThrownBy(() -> new TestNgOperation().groups(groups))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void groupsWithEmptyCollection(Collection<String> groups) {
             assertThatThrownBy(() -> new TestNgOperation().groups(groups))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void groupsWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().groups("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void groupsWithNull(String[] groups) {
+            assertThatThrownBy(() -> new TestNgOperation().groups(groups))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1249,12 +1269,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void listenerWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().listener("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void listenerWithEmpty(String[] listeners) {
@@ -1263,17 +1277,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void listenerWithNull(String[] listeners) {
-            assertThatThrownBy(() -> new TestNgOperation().listener(listeners))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void listenerWithEmptyCollection(Collection<String> listeners) {
             assertThatThrownBy(() -> new TestNgOperation().listener(listeners))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void listenerWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().listener("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void listenerWithNull(String[] listeners) {
+            assertThatThrownBy(() -> new TestNgOperation().listener(listeners))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1295,12 +1315,6 @@ class TestNgOperationTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
-        @Test
-        void methodSelectorsWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().methodSelectors("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void methodSelectorsWithEmpty(String[] selectors) {
@@ -1309,17 +1323,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void methodSelectorsWithNull(String[] selectors) {
-            assertThatThrownBy(() -> new TestNgOperation().methodSelectors(selectors))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void methodSelectorsWithEmptyCollection(Collection<String> selectors) {
             assertThatThrownBy(() -> new TestNgOperation().methodSelectors(selectors))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void methodSelectorsWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().methodSelectors("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void methodSelectorsWithNull(String[] selectors) {
+            assertThatThrownBy(() -> new TestNgOperation().methodSelectors(selectors))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1335,12 +1355,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void methodsWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().methods("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void methodsWithEmpty(String[] methods) {
@@ -1349,17 +1363,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void methodsWithNull(String[] methods) {
-            assertThatThrownBy(() -> new TestNgOperation().methods(methods))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void methodsWithEmptyCollection(Collection<String> methods) {
             assertThatThrownBy(() -> new TestNgOperation().methods(methods))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void methodsWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().methods("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void methodsWithNull(String[] methods) {
+            assertThatThrownBy(() -> new TestNgOperation().methods(methods))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1375,12 +1395,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void objectFactoryWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().objectFactory("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void objectFactoryWithEmpty(String[] factories) {
@@ -1389,17 +1403,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void objectFactoryWithNull(String[] factories) {
-            assertThatThrownBy(() -> new TestNgOperation().objectFactory(factories))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void objectFactoryWithEmptyCollection(Collection<String> factories) {
             assertThatThrownBy(() -> new TestNgOperation().objectFactory(factories))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void objectFactoryWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().objectFactory("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void objectFactoryWithNull(String[] factories) {
+            assertThatThrownBy(() -> new TestNgOperation().objectFactory(factories))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1415,12 +1435,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void overrideIncludedMethodsWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().overrideIncludedMethods("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void overrideIncludedMethodsWithEmpty(String[] methods) {
@@ -1429,17 +1443,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void overrideIncludedMethodsWithNull(String[] methods) {
-            assertThatThrownBy(() -> new TestNgOperation().overrideIncludedMethods(methods))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void overrideIncludedMethodsWithEmptyCollection(Collection<String> methods) {
             assertThatThrownBy(() -> new TestNgOperation().overrideIncludedMethods(methods))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void overrideIncludedMethodsWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().overrideIncludedMethods("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void overrideIncludedMethodsWithNull(String[] methods) {
+            assertThatThrownBy(() -> new TestNgOperation().overrideIncludedMethods(methods))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1455,12 +1475,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void packagesWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().packages("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void packagesWithEmpty(String[] names) {
@@ -1469,17 +1483,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void packagesWithNull(String[] names) {
-            assertThatThrownBy(() -> new TestNgOperation().packages(names))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void packagesWithEmptyCollection(Collection<String> names) {
             assertThatThrownBy(() -> new TestNgOperation().packages(names))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void packagesWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().packages("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void packagesWithNull(String[] names) {
+            assertThatThrownBy(() -> new TestNgOperation().packages(names))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1509,17 +1529,17 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void sourceDirFilesWithNull(File[] dirs) {
-            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyFileCollections")
         void sourceDirFilesWithEmptyCollection(Collection<File> dirs) {
             assertThatThrownBy(() -> new TestNgOperation().sourceDirFiles(dirs))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void sourceDirFilesWithNull(File[] dirs) {
+            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1543,17 +1563,17 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void sourceDirPathsWithNull(Path[] dirs) {
-            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyPathCollections")
         void sourceDirPathsWithEmptyCollection(Collection<Path> dirs) {
             assertThatThrownBy(() -> new TestNgOperation().sourceDirPaths(dirs))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void sourceDirPathsWithNull(Path[] dirs) {
+            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1569,12 +1589,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void sourceDirWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().sourceDir("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void sourceDirWithEmpty(String[] dirs) {
@@ -1583,17 +1597,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void sourceDirWithNull(String[] dirs) {
-            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void sourceDirWithEmptyCollection(Collection<String> dirs) {
             assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void sourceDirWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().sourceDir("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void sourceDirWithNull(String[] dirs) {
+            assertThatThrownBy(() -> new TestNgOperation().sourceDir(dirs))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1609,12 +1629,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void spiListenersToSkipWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().spiListenersToSkip("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void spiListenersToSkipWithEmpty(String[] listeners) {
@@ -1623,17 +1637,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void spiListenersToSkipWithNull(String[] listeners) {
-            assertThatThrownBy(() -> new TestNgOperation().spiListenersToSkip(listeners))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void spiListenersToSkipWithEmptyCollection(Collection<String> listeners) {
             assertThatThrownBy(() -> new TestNgOperation().spiListenersToSkip(listeners))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void spiListenersToSkipWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().spiListenersToSkip("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void spiListenersToSkipWithNull(String[] listeners) {
+            assertThatThrownBy(() -> new TestNgOperation().spiListenersToSkip(listeners))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1668,12 +1688,6 @@ class TestNgOperationTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
-        @Test
-        void suitesWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().suites("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void suitesWithEmpty(String[] suites) {
@@ -1682,17 +1696,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void suitesWithNull(String[] suites) {
-            assertThatThrownBy(() -> new TestNgOperation().suites(suites))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void suitesWithEmptyCollection(Collection<String> suites) {
             assertThatThrownBy(() -> new TestNgOperation().suites(suites))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void suitesWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().suites("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void suitesWithNull(String[] suites) {
+            assertThatThrownBy(() -> new TestNgOperation().suites(suites))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1708,12 +1728,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void testClassWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().testClass("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void testClassWithEmpty(String[] classes) {
@@ -1722,17 +1736,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void testClassWithNull(String[] classes) {
-            assertThatThrownBy(() -> new TestNgOperation().testClass(classes))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void testClassWithEmptyCollection(Collection<String> classes) {
             assertThatThrownBy(() -> new TestNgOperation().testClass(classes))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void testClassWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().testClass("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void testClassWithNull(String[] classes) {
+            assertThatThrownBy(() -> new TestNgOperation().testClass(classes))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1748,12 +1768,6 @@ class TestNgOperationTest {
                     .isInstanceOf(NullPointerException.class);
         }
 
-        @Test
-        void testClasspathWithEmptyElement() {
-            assertThatThrownBy(() -> new TestNgOperation().testClasspath("foo", ""))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
         @ParameterizedTest
         @EmptySource
         void testClasspathWithEmpty(String[] entries) {
@@ -1762,17 +1776,23 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @NullSource
-        void testClasspathWithNull(String[] entries) {
-            assertThatThrownBy(() -> new TestNgOperation().testClasspath(entries))
-                    .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
         @MethodSource("emptyStringCollections")
         void testClasspathWithEmptyCollection(Collection<String> entries) {
             assertThatThrownBy(() -> new TestNgOperation().testClasspath(entries))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void testClasspathWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().testClasspath("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void testClasspathWithNull(String[] entries) {
+            assertThatThrownBy(() -> new TestNgOperation().testClasspath(entries))
+                    .isInstanceOf(NullPointerException.class);
         }
 
         @ParameterizedTest
@@ -1803,15 +1823,16 @@ class TestNgOperationTest {
 
         @ParameterizedTest
         @EmptySource
-        void testNameWithEmptyOrBlank(String arg) {
-            assertThatThrownBy(() -> new TestNgOperation().testName(arg))
+        void testNamesWithEmpty(String[] names) {
+            assertThatThrownBy(() -> new TestNgOperation().testNames(names))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
-        @Test
-        void testNameWithNull() {
-            assertThatThrownBy(() -> new TestNgOperation().testName(null))
-                    .isInstanceOf(NullPointerException.class);
+        @ParameterizedTest
+        @MethodSource("emptyStringCollections")
+        void testNamesWithEmptyCollection(Collection<String> names) {
+            assertThatThrownBy(() -> new TestNgOperation().testNames(names))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
@@ -1821,24 +1842,10 @@ class TestNgOperationTest {
         }
 
         @ParameterizedTest
-        @EmptySource
-        void testNamesWithEmpty(String[] names) {
-            assertThatThrownBy(() -> new TestNgOperation().testNames(names))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
-        @ParameterizedTest
         @NullSource
         void testNamesWithNull(String[] names) {
             assertThatThrownBy(() -> new TestNgOperation().testNames(names))
                     .isInstanceOf(NullPointerException.class);
-        }
-
-        @ParameterizedTest
-        @MethodSource("emptyStringCollections")
-        void testNamesWithEmptyCollection(Collection<String> names) {
-            assertThatThrownBy(() -> new TestNgOperation().testNames(names))
-                    .isInstanceOf(IllegalArgumentException.class);
         }
 
         @ParameterizedTest
@@ -1851,6 +1858,46 @@ class TestNgOperationTest {
         @Test
         void testNamesWithNullElement() {
             assertThatThrownBy(() -> new TestNgOperation().testNames("foo", null))
+                    .isInstanceOf(NullPointerException.class);
+        }
+
+        @ParameterizedTest
+        @EmptySource
+        void testPackagesWithEmpty(String[] packages) {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages(packages))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @MethodSource("emptyStringCollections")
+        void testPackagesWithEmptyCollection(Collection<String> packages) {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages(packages))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void testPackagesWithEmptyElement() {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages("foo", ""))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @ParameterizedTest
+        @NullSource
+        void testPackagesWithNull(String[] packages) {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages(packages))
+                    .isInstanceOf(NullPointerException.class);
+        }
+
+        @ParameterizedTest
+        @MethodSource("nullStringCollections")
+        void testPackagesWithNullCollection(Collection<String> packages) {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages(packages))
+                    .isInstanceOf(NullPointerException.class);
+        }
+
+        @Test
+        void testPackagesWithNullElement() {
+            assertThatThrownBy(() -> new TestNgOperation().testPackages("foo", null))
                     .isInstanceOf(NullPointerException.class);
         }
 

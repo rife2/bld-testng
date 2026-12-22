@@ -63,6 +63,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
     private final Set<String> testClasses_ = new HashSet<>();
     private final Set<String> testClasspath_ = new HashSet<>();
     private final Set<String> testNames_ = new HashSet<>();
+    private final Set<String> testPackages_ = new HashSet<>();
     private @Nullable BaseProject project_;
 
     /**
@@ -181,6 +182,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
             if (hasMethods) {
                 args.add("-methods");
                 args.add(String.join(",", methods_));
+            }
+
+            if (ObjectTools.isNotEmpty((testPackages_))) {
+                args.add("-testpackages");
+                args.add(String.join(",", testPackages_));
             }
 
             if (ObjectTools.isNotEmpty(testNames_)) {
@@ -308,6 +314,19 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
      */
     public TestNgOperation directory(Path directoryPath) {
         return directory(directoryPath.toFile());
+    }
+
+    /**
+     * What to do with a test method whose data provider hands out no row: {@link ProviderBehavior#SKIP SKIP} reports it
+     * as skipped, {@link ProviderBehavior#IGNORE IGNORE} leaves it out of the results.
+     *
+     * @param behavior the provider behavior
+     * @return this operation instance
+     */
+    public TestNgOperation emptyDataProviderBehavior(ProviderBehavior behavior) {
+        ObjectTools.requireNonNull(behavior, "behavior");
+        options_.put("-emptydataproviderbehavior", behavior.name());
+        return this;
     }
 
     /**
@@ -1144,6 +1163,48 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
     }
 
     /**
+     * The list of packages whose test classes to run.
+     * <p>
+     * A name that ends in {@code .*} also selects the sub-packages.*
+     *
+     * @param packages one or more package
+     * @return this operation instance
+     * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
+     * @see #testNames(Collection) #testNames(Collection)
+     */
+    public TestNgOperation testPackages(String... packages) {
+        TextTools.requireNotBlank("testPackages", packages);
+        return testPackages(List.of(packages));
+    }
+
+    /**
+     * The list of packages whose test classes to run.
+     * <p>
+     * A name that ends in {@code .*} also selects the sub-packages.
+     *
+     * @param packages the list of packages
+     * @return this operation instance
+     * @throws NullPointerException     if {@code names} is {@code null} or contains {@code null elements}
+     * @throws IllegalArgumentException if {@code names} is empty or contains blank elements
+     * @see #testName(String) #testName(String)
+     */
+    public TestNgOperation testPackages(Collection<String> packages) {
+        TextTools.requireNotBlank(packages, "testPackages");
+        testPackages_.addAll(packages);
+        return this;
+    }
+
+    /**
+     * Returns the list of packages whose test classes to run.
+     *
+     * @return the set of test packages
+     */
+    public Set<String> testPackages() {
+        return testPackages_;
+    }
+
+    /**
      * Specifies the factory used to create tests.
      *
      * @param factory the factory
@@ -1352,7 +1413,7 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
             }
         } catch (Exception e) {
             // Broad catch is intentional: XMLStreamException is checked but not declared by AutoCloseable::close
-            throw new IOException("Failed to write default testng suite file", e);
+            throw new IOException("Failed to write default TestNG suite file", e);
         }
         return temp;
     }
@@ -1372,6 +1433,11 @@ public class TestNgOperation extends TestOperation<TestNgOperation, List<String>
         public String asArgument() {
             return name().toLowerCase(Locale.ROOT);
         }
+    }
+
+    public enum ProviderBehavior {
+        IGNORE,
+        SKIP
     }
 
     public enum Parallel {
