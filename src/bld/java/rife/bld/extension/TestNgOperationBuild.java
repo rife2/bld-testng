@@ -34,7 +34,7 @@ public class TestNgOperationBuild extends Project {
     public TestNgOperationBuild() {
         pkg = "rife.bld.extension";
         name = "bld-testng";
-        version = version(1, 3, 1, "SNAPSHOT");
+        version = version(1, 3, 1);
 
         javaRelease = 17;
 
